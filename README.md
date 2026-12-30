@@ -34,12 +34,9 @@ The address math is in `src/utils/ipv6.js`, with tests beside it. It uses BigInt
 
 ## Deployment
 
-The site is static files on Cloudflare Workers. `wrangler.toml` sets the domain.
+The site is static files on Cloudflare Workers. Cloudflare builds and deploys it whenever `main` changes, so merging a pull request puts it live. `wrangler.toml` sets the domain.
 
-```bash
-npx wrangler login
-npm run deploy
-```
+To deploy by hand, run `npm run deploy`.
 
 ## License
 
