@@ -1,8 +1,9 @@
 name = "ip6calc"
-main = "worker/index.js"
-compatibility_date = "2024-01-01"
+compatibility_date = "2026-12-01"
 
-assets = { directory = "./dist", binding = "ASSETS" }
+# Static files only, so there is no Worker script. Headers are in public/_headers.
+[assets]
+directory = "./dist"
 
 [[routes]]
 pattern = "ipcalc.williamfinken.com"
