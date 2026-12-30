@@ -9,7 +9,7 @@
     },
     "prefix": {
         "title": "The Network Prefix (e.g., /64)",
-        "simple_explanation": "This number splits the address into two parts: the 'Neighborhood' (Network) and the 'House' (Interface). A /64 is the standard standard size for a single local network (like your home Wi-Fi)."
+        "simple_explanation": "This number splits the address into two parts: the 'Neighborhood' (Network) and the 'House' (Interface). A /64 is the standard size for a single local network (like your home Wi-Fi)."
     },
     "address_type_global_unicast": {
         "title": "Global Unicast Address",
@@ -33,7 +33,7 @@
     },
     "expanded_form": {
         "title": "Expanded (Full) Form",
-        "simple_explanation": "This shows every single bit of the address explicitly. It's useful for computers and engineers to see exactly what's going on, but it's too long for daily use."
+        "simple_explanation": "This writes out all 32 digits, zeros included. It's useful for computers and engineers to see exactly what's going on, but it's too long for daily use."
     },
     "network_range": {
         "title": "Network Range",
@@ -41,7 +41,7 @@
     },
     "total_hosts": {
         "title": "Total Addresses",
-        "simple_explanation": "This is the number of unique device addresses available in your network. Even a small home network has more addresses than there are stars in the galaxy."
+        "simple_explanation": "This is the number of unique device addresses available in your network. Even one home network (a /64) has more addresses than there are stars in the galaxy."
     },
     "header_version": {
         "title": "Version (4 bits)",

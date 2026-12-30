@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { IPv6Address, IPv6Subnet } from './ipv6';
+import { IPv6Address, IPv6Subnet, childSubnets, listAddresses, macToEUI64, nextPrefix, parseInput } from './ipv6';
 
 describe('IPv6Address', () => {
     describe('Parsing & Validation', () => {
@@ -142,5 +142,72 @@ describe('Advanced Networking Utilities', () => {
     it('creates ISATAP address with custom prefix', () => {
         const addr = IPv6Address.createISATAP('192.0.2.1', '2001:db8::');
         expect(addr.canonical).toBe('2001:db8::5efe:c000:201');
+    });
+});
+
+describe('Strict parsing', () => {
+    it.each(['1:::2', ':1:2:3:4:5:6:7', '1::2:', ':1::2', '1:2:3:4:5:6:7:', '1:2:3:4::5:6:7:8', '12345::', '1:2:3', ':', ':::', '1.2.3.4', '::1.2.3.256'])(
+        'rejects %s', (text) => expect(IPv6Address.isValid(text)).toBe(false),
+    );
+
+    it.each(['::', '1::', '::1', '1:2:3:4:5:6:7::', '::2:3:4:5:6:7:8'])(
+        'accepts %s', (text) => expect(IPv6Address.isValid(text)).toBe(true),
+    );
+
+    it('reads a dotted IPv4 tail', () => {
+        expect(new IPv6Address('::ffff:192.0.2.1').canonical).toBe('::ffff:c000:201');
+    });
+});
+
+describe('parseInput', () => {
+    it('reads an optional prefix length', () => {
+        expect(parseInput(' 2001:db8::/48 ')).toMatchObject({ cidr: 48, error: null });
+        expect(parseInput('2001:db8::').cidr).toBe(null);
+    });
+
+    it.each(['::/129', '::/', '::/a', '::/1/2', '/64'])('reports an error for %s', (text) => {
+        expect(parseInput(text).error).toBeTruthy();
+    });
+
+    it('treats empty input as no address, not an error', () => {
+        expect(parseInput('')).toEqual({ ipv6: null, cidr: null, error: null });
+    });
+});
+
+describe('childSubnets', () => {
+    it('starts at the network address, not the address typed in', () => {
+        const children = childSubnets('2001:db8::1', 48);
+        expect(children).toHaveLength(16);
+        expect(children[0]).toEqual({ address: '2001:db8::', cidr: 52 });
+        expect(children[15].address).toBe('2001:db8:0:f000::');
+    });
+
+    it('never lists more than 256, from any prefix', () => {
+        for (let cidr = 0; cidr < 64; cidr++) {
+            expect(nextPrefix(cidr)).toBeGreaterThan(cidr);
+            expect(childSubnets('2001:db8::', cidr).length).toBeLessThanOrEqual(256);
+        }
+        expect(childSubnets('2001:db8::', 64)).toEqual([]);
+    });
+});
+
+describe('listAddresses', () => {
+    it('counts up from the address', () => {
+        expect(listAddresses('2001:db8::ffff', 64, 2)).toEqual(['2001:db8::ffff', '2001:db8::1:0']);
+    });
+
+    it('stops at the end of the subnet', () => {
+        expect(listAddresses('2001:db8::e', 124, 10)).toEqual(['2001:db8::e', '2001:db8::f']);
+        expect(listAddresses('ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', 0, 10)).toHaveLength(1);
+    });
+});
+
+describe('macToEUI64', () => {
+    it.each(['00:0c:29:ab:cd:ef', '00-0C-29-AB-CD-EF', '000c.29ab.cdef'])('converts %s', (mac) => {
+        expect(macToEUI64(mac).address.canonical).toBe('fe80::20c:29ff:feab:cdef');
+    });
+
+    it('rejects an incomplete MAC address', () => {
+        expect(macToEUI64('00:0c:29')).toBe(null);
     });
 });

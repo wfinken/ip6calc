@@ -1,91 +1,42 @@
-# IPv6 Calculator
+# IP6Calc
 
-A modern, feature-rich IPv6 network calculator built with React and Vite. Designed to help network engineers, students, and developers understand and work with IPv6 addressing.
+An IPv6 subnet calculator that runs entirely in your browser, at [ipcalc.williamfinken.com](https://ipcalc.williamfinken.com).
 
 ## Features
 
-### Core Functionality
-- **Address Parsing & Validation** - Parse and validate IPv6 addresses with full support for compressed notation
-- **Address Details** - View canonical, expanded, and compressed forms of any IPv6 address
-- **Network Range Calculation** - Calculate network and broadcast addresses, host count using 128-bit precision (BigInt)
-- **Address Type Classification** - Identify Global Unicast, Link-Local, Loopback, Multicast, and other address types
+- **Calculator**: Short and full forms, network range, address count, address type and reverse DNS name. Accepts `address`, `address/length` and IPv4 tails such as `::ffff:192.0.2.1`.
+- **Bit ruler**: All 128 bits under their hex digits. Click a bit to move the network/host split.
+- **Subnets**: Split a network into /52, /56 and /64 blocks.
+- **Config**: Interface commands for Cisco IOS, Juniper Junos, Arista EOS and Linux.
+- **Address list**: Up to 1,000 addresses in a row, saved as CSV or JSON.
+- **IPv4**: NAT64, 6to4 and ISATAP addresses.
+- **EUI-64**: How a MAC address becomes an interface ID, step by step.
+- **Packet header**: What each field in the IPv6 header does.
+- **Simple mode**, saved addresses, and light, dark and hacker themes.
 
-### Visualization Tools
-- **2D Bit Explorer** - Interactive visualization of all 128 bits with network/host highlighting
+## Development
 
-- **Subnet Tree** - Visual hierarchy of subnet divisions and relationships
-- **EUI-64 Visualizer** - Understand MAC-to-IPv6 interface identifier conversion
-
-### Workflow Tools
-- **Config Generator** - Generate router configuration snippets for Cisco, Juniper, and other platforms
-- **Bulk Generator** - Generate multiple addresses or subnets at once with export functionality
-- **Transition Tools** - 6to4, Teredo, and other IPv4/IPv6 transition mechanism tools
-
-### User Experience
-- **Simple Mode** - Beginner-friendly explanations with analogies and metaphors for non-technical users
-- **Theme Support** - Light, Dark, and Hacker themes
-- **Clipboard Integration** - One-click copy for all address formats
-
-## Tech Stack
-
-- **React 19** - UI framework
-- **Vite 7** - Build tool and dev server
-- **Tailwind CSS 4** - Utility-first styling
-
-- **Vitest** - Unit testing
-- **Cloudflare Workers** - Deployment platform
-
-## Getting Started
-
-### Prerequisites
-- Node.js 18+
-- npm or yarn
-
-### Installation
+Needs Node.js 22.19 or later.
 
 ```bash
-# Install dependencies
 npm install
-
-# Start development server
-npm run dev
-
-# Run tests
+npm run dev      # Development server, without the security headers
+npm run preview  # Production build in Wrangler, with the security headers
 npm test
-
-# Build for production
-npm run build
+npm run lint
 ```
 
-### Deployment
+The address math is in `src/utils/ipv6.js`, with tests beside it. It uses BigInt, so every 128-bit value is exact.
 
-The project is configured for Cloudflare Workers deployment using Wrangler:
+## Security
 
-```bash
-npm run build
-npx wrangler deploy
-```
+`public/_headers` sets a strict Content-Security-Policy. `connect-src 'none'` stops the page from making network requests from scripts, so addresses stay in the browser. Inline scripts, inline styles and third-party hosts are blocked too, which is why the fonts are bundled.
 
-## Project Structure
+## Deployment
 
-```
-src/
-├── components/
-│   ├── AddressDetails.jsx    # Address format display
-│   ├── BitExplorer.jsx       # 2D bit visualization
+The site is static files on Cloudflare Workers. Cloudflare builds and deploys it whenever `main` changes, so merging a pull request puts it live. `wrangler.toml` sets the domain.
 
-│   ├── SubnetTree.jsx        # Subnet hierarchy tree
-│   ├── EUI64Visualizer.jsx   # EUI-64 conversion display
-│   ├── ConfigGenerator.jsx   # Router config generator
-│   ├── BulkGenerator.jsx     # Bulk address generation
-│   ├── TransitionTools.jsx   # IPv4/IPv6 transition tools
-│   └── ...
-├── utils/
-│   └── ipv6.js               # Core IPv6 parsing/calculation logic
-├── data/
-│   └── simpleModeContent.json # Beginner-friendly explanations
-└── App.jsx                   # Main application
-```
+To deploy by hand, run `npm run deploy`.
 
 ## License
 

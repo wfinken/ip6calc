@@ -1,165 +1,188 @@
-import React, { useState, useEffect } from 'react';
-import { Layout } from './components/Layout';
-import { InputSection } from './components/InputSection';
-import { AddressDetails } from './components/AddressDetails';
-import { BitExplorer } from './components/BitExplorer';
-import { InfoPanel } from './components/InfoPanel';
-import { IPv6Address, IPv6Subnet } from './utils/ipv6';
-import { SimpleModeCard } from './components/SimpleModeCard';
-import { SimpleModeToggle } from './components/SimpleModeToggle';
-
-import { TransitionTools } from './components/TransitionTools';
-import { ConfigGenerator } from './components/ConfigGenerator';
+import { useEffect, useMemo, useState } from 'react';
+import { BitRuler } from './components/BitRuler';
 import { BulkGenerator } from './components/BulkGenerator';
+import { ConfigGenerator } from './components/ConfigGenerator';
 import { EUI64Visualizer } from './components/EUI64Visualizer';
+import { Favorites } from './components/Favorites';
+import { HeaderVisualizer } from './components/HeaderVisualizer';
+import { NumberInput } from './components/NumberInput';
+import { Results } from './components/Results';
+import { SimpleNote } from './components/SimpleNote';
 import { SubnetTree } from './components/SubnetTree';
-import { SidebarGallery } from './components/SidebarGallery';
-import { IPv6HeaderVisualizer } from './components/IPv6HeaderVisualizer';
-import SIMPLE_MODE_DATA from './data/simpleModeContent.json';
-import { BottomContent } from './components/BottomContent';
-import bottomData from './data/bottomContent.json';
+import { Tabs } from './components/Tabs';
+import { TransitionTools } from './components/TransitionTools';
+import { IPv6Subnet, parseInput } from './utils/ipv6';
+import { load, loadFavorites, save, saveFavorites } from './utils/storage';
+import simpleContent from './data/simpleModeContent.json';
+import { faq, sources } from './data/bottomContent.json';
 
-function App() {
-  const [address, setAddress] = useState('2001:db8::1');
+export default function App() {
+  const [text, setText] = useState('2001:db8::1');
   const [cidr, setCidr] = useState(64);
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? 'system');
+  const [isSimple, setIsSimple] = useState(() => load('ip6calc_mode') === 'simple');
+  const [favorites, setFavorites] = useState(loadFavorites);
 
-  const [error, setError] = useState(null);
-  const [parsedAddress, setParsedAddress] = useState(null);
-  const [subnet, setSubnet] = useState(null);
-  const [isSimpleMode, setIsSimpleMode] = useState(false);
-  const [theme, setTheme] = useState('dark');
+  const { ipv6, error } = useMemo(() => parseInput(text), [text]);
+  const subnet = useMemo(() => (ipv6 ? new IPv6Subnet(ipv6.canonical, cidr) : null), [ipv6, cidr]);
+  const simple = isSimple ? simpleContent : null;
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    if (theme === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = theme;
+    save('ip6calc_theme', theme);
   }, [theme]);
 
-  useEffect(() => {
-    try {
-      if (!address) {
-        setError(null);
-        setParsedAddress(null);
-        setSubnet(null);
-        return;
-      }
-
-      const ipv6 = new IPv6Address(address);
-      setParsedAddress(ipv6);
-      setError(null);
-
-      // Only calculate subnet if valid
-      try {
-        const sub = new IPv6Subnet(address, cidr);
-        setSubnet(sub);
-      } catch (e) {
-        // Subnet error (shouldn't really happen with valid address + slider)
-        console.error(e);
-      }
-
-    } catch (e) {
-      setError(e.message);
-      setParsedAddress(null);
-      setSubnet(null);
-    }
-  }, [address, cidr]);
-
-  const getSimpleTypeContent = (type) => {
-    switch (type) {
-      case 'Global Unicast': return SIMPLE_MODE_DATA.address_type_global_unicast;
-      case 'Link-Local': return SIMPLE_MODE_DATA.address_type_link_local;
-      case 'Loopback': return SIMPLE_MODE_DATA.address_type_loopback;
-      default: return null;
-    }
+  const changeText = (value) => {
+    setText(value);
+    const parsed = parseInput(value);
+    if (parsed.cidr !== null) setCidr(parsed.cidr);
   };
 
-  const { FavoritesPanel } = SidebarGallery({
-    onLoadFavorite: (addr, cidrVal) => {
-      setAddress(addr);
-      setCidr(cidrVal);
-    }
-  });
+  const changeMode = (value) => {
+    setIsSimple(value);
+    save('ip6calc_mode', value ? 'simple' : 'engineer');
+  };
+
+  const open = (address, size) => {
+    setText(address);
+    setCidr(size);
+  };
+
+  const updateFavorites = (list) => {
+    setFavorites(list);
+    saveFavorites(list);
+  };
+
+  const isSaved = favorites.some((item) => item.address === ipv6?.canonical && item.cidr === cidr);
 
   return (
-    <Layout headerExtra={
-      <div className="flex gap-4 items-center">
-        <select
-          value={theme}
-          onChange={(e) => setTheme(e.target.value)}
-          className="bg-element/80 border border-border text-primary text-sm rounded-xl px-3 py-2 focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all cursor-pointer hover:bg-element backdrop-blur-sm"
-        >
-          <option value="dark">Dark</option>
-          <option value="light">Light</option>
-          <option value="hacker">Hacker</option>
-        </select>
-        <SimpleModeToggle isSimpleMode={isSimpleMode} onToggle={setIsSimpleMode} />
-      </div>
-    }>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-12">
-          <section className="glass-card rounded-2xl p-6 shadow-xl">
-
-            <h2 className="text-xl font-bold mb-6 text-primary flex items-center gap-3">
-              <span className="w-1 h-6 accent-bar-red rounded-full"></span>
-              <span className="text-gradient-red">Configuration</span>
-            </h2>
-            <InputSection
-              address={address}
-              setAddress={setAddress}
-              cidr={cidr}
-              setCidr={setCidr}
-              error={error}
-              type={parsedAddress?.type}
-            />
-          </section>
+    <>
+      <header className="top">
+        <div className="wrap">
+          <a className="brand" href="/"><img src="/favicon.svg" width="28" height="28" alt="" />IP6Calc</a>
+          <div className="segmented" role="group" aria-label="Level of detail">
+            <button type="button" aria-pressed={!isSimple} onClick={() => changeMode(false)}>Engineer</button>
+            <button type="button" aria-pressed={isSimple} onClick={() => changeMode(true)}>Simple</button>
+          </div>
+          <select aria-label="Theme" value={theme} onChange={(e) => setTheme(e.target.value)}>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="hacker">Hacker</option>
+          </select>
         </div>
-        <div className="lg:col-span-5 space-y-8">
-          <FavoritesPanel currentAddress={address} currentCidr={cidr} />
+      </header>
 
+      <main className="wrap">
+        <h1>IPv6 subnet calculator</h1>
+        <SimpleNote content={simple?.ipv6_what_is} />
 
-
-          <ConfigGenerator address={address} cidr={cidr} />
-          <BulkGenerator startAddress={address} cidr={cidr} />
-
-
-
-          <TransitionTools />
-          <SubnetTree rootAddress={address} rootCidr={cidr} />
-        </div>
-
-        <div className="lg:col-span-7 space-y-6">
-          {parsedAddress ? (
-            <section className="space-y-6 animate-fade-in">
-              {isSimpleMode && (
-                <div className="animate-fade-in">
-                  <SimpleModeCard content={SIMPLE_MODE_DATA.ipv6_what_is} />
-                </div>
-              )}
-              <AddressDetails
-                ipv6={parsedAddress}
-                subnet={subnet}
-                isSimpleMode={isSimpleMode}
-                simpleData={SIMPLE_MODE_DATA}
+        <section className="calculator" aria-label="Calculator">
+          <div className="entry">
+            <label className="entry-address">
+              IPv6 address
+              <input
+                type="text"
+                value={text}
+                placeholder="2001:db8::1"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck="false"
+                aria-invalid={Boolean(error)}
+                aria-describedby="address-error"
+                onChange={(e) => changeText(e.target.value)}
+                onBlur={() => ipv6 && setText(text.trim().split('/')[0])}
               />
-              <InfoPanel
-                type={parsedAddress.type}
-                isSimpleMode={isSimpleMode}
-                simpleTypeContent={getSimpleTypeContent(parsedAddress.type)}
+            </label>
+            <label className="entry-prefix">
+              Prefix length
+              <span className="slash"><NumberInput value={cidr} min={0} max={128} onChange={setCidr} /></span>
+            </label>
+            <button
+              type="button"
+              className="button"
+              disabled={!ipv6 || isSaved}
+              onClick={() => updateFavorites([...favorites, { address: ipv6.canonical, cidr }])}
+            >
+              {isSaved ? 'Saved' : 'Save'}
+            </button>
+          </div>
+          <p id="address-error" className="error" role="alert">{error}</p>
+
+          {ipv6 ? (
+            <>
+              <BitRuler ipv6={ipv6} cidr={cidr} setCidr={setCidr} />
+              <input
+                className="slider"
+                type="range"
+                min="0"
+                max="128"
+                value={cidr}
+                aria-label="Prefix length"
+                onChange={(e) => setCidr(Number(e.target.value))}
               />
-
-              <BitExplorer ipv6={parsedAddress} cidr={cidr} />
-              <EUI64Visualizer isSimpleMode={isSimpleMode} simpleData={SIMPLE_MODE_DATA} />
-              <IPv6HeaderVisualizer simpleData={SIMPLE_MODE_DATA} />
-
-            </section>
+              <p className="legend">
+                <span><i className="net" />Network: {cidr} bits</span>
+                <span><i className="host" />Host: {128 - cidr} bits</span>
+                <span className="legend-tip">Click a bit or drag the slider to move the split.</span>
+              </p>
+              <SimpleNote content={simple?.prefix} />
+            </>
           ) : (
-            <div className="h-64 flex items-center justify-center border-2 border-dashed border-element rounded-3xl text-muted">
-              {error ? 'Invalid Address Configuration' : 'Enter an IPv6 address to begin'}
-            </div>
+            <p className="empty">{error ? 'Fix the address to see its bits.' : 'Enter an IPv6 address to begin.'}</p>
           )}
+        </section>
+
+        <Favorites
+          favorites={favorites}
+          onLoad={(item) => open(item.address, item.cidr)}
+          onRemove={(index) => updateFavorites(favorites.filter((_, i) => i !== index))}
+        />
+
+        {ipv6 && <Results ipv6={ipv6} subnet={subnet} simple={simple} />}
+
+        <section aria-labelledby="tools-title">
+          <h2 id="tools-title">Tools</h2>
+          <Tabs
+            label="Tools"
+            tabs={[
+              { id: 'subnets', name: 'Subnets', panel: <SubnetTree subnet={subnet} cidr={cidr} setCidr={setCidr} onUse={open} /> },
+              { id: 'config', name: 'Config', panel: <ConfigGenerator ipv6={ipv6} cidr={cidr} /> },
+              { id: 'list', name: 'Address list', panel: <BulkGenerator ipv6={ipv6} cidr={cidr} /> },
+              { id: 'ipv4', name: 'IPv4', panel: <TransitionTools /> },
+              { id: 'eui64', name: 'EUI-64', panel: <EUI64Visualizer simple={simple} /> },
+              { id: 'packet', name: 'Packet header', panel: <HeaderVisualizer /> },
+            ]}
+          />
+        </section>
+
+        <section aria-labelledby="faq-title">
+          <h2 id="faq-title">Questions</h2>
+          <div className="faq">
+            {faq.map(({ question, answer }) => (
+              <div key={question}><h3>{question}</h3><p>{answer}</p></div>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="sources-title">
+          <h2 id="sources-title">Sources</h2>
+          <ul className="sources">
+            {sources.map(({ title, url, description }) => (
+              <li key={url}><a href={url} target="_blank" rel="noreferrer">{title}</a><p>{description}</p></li>
+            ))}
+          </ul>
+        </section>
+      </main>
+
+      <footer>
+        <div className="wrap">
+          <p>Everything is worked out in your browser. The addresses you type are never sent anywhere.</p>
+          <a href="https://williamfinken.com">Made by William Finken</a>
+          <a href="https://github.com/wfinken/ip6calc" target="_blank" rel="noreferrer">Source on GitHub</a>
         </div>
-      </div>
-      <BottomContent faq={bottomData.faq} sources={bottomData.sources} />
-    </Layout >
+      </footer>
+    </>
   );
 }
-
-export default App;

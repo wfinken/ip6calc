@@ -15,49 +15,34 @@ export class IPv6Address {
 
     // Parse IPv6 string to BigInt
     static parse(address) {
-        if (!address) throw new Error("Empty address");
+        if (!address) throw new Error("Enter an IPv6 address");
 
-        // Check for invalid chars
-        if (/[^0-9a-fA-F:]/.test(address)) throw new Error("Invalid characters");
-
-        // Handle double colon expansion
-        const parts = address.split("::");
-        if (parts.length > 2) throw new Error("Multiple '::' found");
-
-        let hexParts = [];
-
-        if (parts.length === 2) {
-            const left = parts[0] ? parts[0].split(":") : [];
-            const right = parts[1] ? parts[1].split(":") : [];
-            // Handle edge case where "::" is at start or end, split might give empty string, filter it?
-            // "::1" -> "", "1". left=[""], right=["1"]? No. "::".split("::") -> ["", ""]
-            // Address.split(":") checks
-
-            const filteredLeft = left.filter(p => p !== "");
-            const filteredRight = right.filter(p => p !== "");
-
-            const missing = 8 - (filteredLeft.length + filteredRight.length);
-
-            if (missing < 0) throw new Error("Too many segments");
-
-            hexParts = [...filteredLeft, ...Array(missing).fill("0"), ...filteredRight];
-        } else {
-            hexParts = address.split(":");
+        // A dotted IPv4 tail (::ffff:192.0.2.1) stands for the last two groups
+        if (address.includes(".")) {
+            const cut = address.lastIndexOf(":") + 1;
+            if (cut === 0) throw new Error("That looks like IPv4. Use the IPv4 tab to convert it.");
+            const hex = IPv6Address.ipv4ToHex(address.slice(cut));
+            address = `${address.slice(0, cut)}${hex.slice(0, 4)}:${hex.slice(4)}`;
         }
 
-        if (hexParts.length !== 8) throw new Error("Incorrect number of segments");
+        if (/[^0-9a-fA-F:]/.test(address)) throw new Error("Only 0-9, a-f and colons are allowed");
 
-        let value = 0n;
-        for (const part of hexParts) {
-            if (part.length > 4) throw new Error("Segment too long");
-            const num = part === "" ? 0 : parseInt(part, 16);
-            if (isNaN(num)) throw new Error("Invalid hex");
-            if (num < 0 || num > 0xffff) throw new Error("Segment out of range");
+        const halves = address.split("::");
+        if (halves.length > 2) throw new Error("'::' can only appear once");
 
-            value = (value << 16n) + BigInt(num);
+        const groups = halves.map(half => (half ? half.split(":") : []));
+        if (groups.flat().includes("")) throw new Error("There is a stray colon");
+        if (groups.flat().some(group => group.length > 4)) throw new Error("Each group can have at most 4 digits");
+
+        const count = groups.flat().length;
+        if (halves.length === 1 && count !== 8) {
+            throw new Error(`Expected 8 groups, found ${count}. Use '::' to stand in for zeros.`);
         }
+        if (halves.length === 2 && count > 7) throw new Error("Too many groups");
 
-        return value;
+        const zeros = Array(8 - count).fill("0");
+        return [...groups[0], ...zeros, ...(groups[1] ?? [])]
+            .reduce((value, group) => (value << 16n) + BigInt(parseInt(group, 16)), 0n);
     }
 
     static fromBigInt(bigInt) {
@@ -160,9 +145,9 @@ export class IPv6Address {
     // --- Transition Helpers ---
 
     static ipv4ToHex(ipv4) {
-        if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ipv4)) throw new Error("Invalid IPv4 address");
+        if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ipv4)) throw new Error("Enter an IPv4 address like 192.0.2.1");
         const parts = ipv4.split('.').map(Number);
-        if (parts.some(p => p < 0 || p > 255)) throw new Error("Invalid IPv4 segment");
+        if (parts.some(p => p < 0 || p > 255)) throw new Error("Each IPv4 number must be 0 to 255");
         return parts.map(p => p.toString(16).padStart(2, '0')).join('');
     }
 
@@ -230,4 +215,61 @@ export class IPv6Subnet {
         const shift = 128n - this.cidr;
         return ((1n << 128n) - 1n) >> shift << shift;
     }
+}
+
+// Split "address/length" into its parts. The length is optional.
+export function parseInput(text) {
+    const [address, length, ...rest] = text.trim().split("/");
+    const result = { ipv6: null, cidr: null, error: null };
+    if (!address && length === undefined) return result;
+
+    try {
+        result.ipv6 = new IPv6Address(address);
+        if (length !== undefined) {
+            if (rest.length || !/^\d{1,3}$/.test(length) || Number(length) > 128) {
+                throw new Error("The prefix length must be 0 to 128");
+            }
+            result.cidr = Number(length);
+        }
+    } catch (e) {
+        return { ipv6: null, cidr: null, error: e.message };
+    }
+    return result;
+}
+
+// Next size down: every 8 bits to /48, then /52, /56 and /64. Never more than 256 children.
+export function nextPrefix(cidr) {
+    if (cidr >= 64) return null;
+    if (cidr < 48) return (Math.floor(cidr / 8) + 1) * 8;
+    return [52, 56, 64].find(size => size > cidr);
+}
+
+export function childSubnets(address, cidr) {
+    const next = nextPrefix(cidr);
+    if (next === null) return [];
+    const start = new IPv6Subnet(address, cidr).startAddress.bigInt;
+    const size = 1n << BigInt(128 - next);
+    return Array.from({ length: 2 ** (next - cidr) }, (_, i) => ({
+        address: IPv6Address.fromBigInt(start + BigInt(i) * size).canonical,
+        cidr: next,
+    }));
+}
+
+// Up to `count` addresses in a row, stopping at the end of the subnet.
+export function listAddresses(address, cidr, count) {
+    const start = new IPv6Address(address).bigInt;
+    const left = new IPv6Subnet(address, cidr).endAddress.bigInt - start + 1n;
+    const length = left < BigInt(count) ? Number(left) : count;
+    return Array.from({ length }, (_, i) => IPv6Address.fromBigInt(start + BigInt(i)).canonical);
+}
+
+// The 8 bytes of a modified EUI-64 interface ID and its link-local address, or null.
+export function macToEUI64(mac) {
+    const hex = mac.trim().replace(/[:.-]/g, "").toLowerCase();
+    if (!/^[0-9a-f]{12}$/.test(hex)) return null;
+    const bytes = hex.match(/../g);
+    const flipped = (parseInt(bytes[0], 16) ^ 2).toString(16).padStart(2, "0");
+    const id = [flipped, ...bytes.slice(1, 3), "ff", "fe", ...bytes.slice(3)];
+    const groups = id.join("").match(/.{4}/g).join(":");
+    return { mac: bytes, id, address: new IPv6Address(`fe80::${groups}`) };
 }
