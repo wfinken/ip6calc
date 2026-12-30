@@ -2,17 +2,17 @@
 
 An IPv6 subnet calculator that runs entirely in your browser, at [ipcalc.williamfinken.com](https://ipcalc.williamfinken.com).
 
-## Features
+## Views
 
-- **Calculator**: Short and full forms, network range, address count, address type and reverse DNS name. Accepts `address`, `address/length` and IPv4 tails such as `::ffff:192.0.2.1`.
-- **Bit ruler**: All 128 bits under their hex digits. Click a bit to move the network/host split.
-- **Subnets**: Split a network into /52, /56 and /64 blocks.
-- **Config**: Interface commands for Cisco IOS, Juniper Junos, Arista EOS and Linux.
-- **Address list**: Up to 1,000 addresses in a row, saved as CSV or JSON.
-- **IPv4**: NAT64, 6to4 and ISATAP addresses.
-- **EUI-64**: How a MAC address becomes an interface ID, step by step.
-- **Packet header**: What each field in the IPv6 header does.
-- **Simple mode**, saved addresses, and light, dark and hacker themes.
+- **Address**: All 32 hex digits as tiles, each with its four bits. Drag across them to move the network split. The page changes color with the address type.
+- **Subnets**: A map of the blocks inside a network. Click one to zoom in.
+- **IPv4**: Where an IPv4 address ends up inside a NAT64, 6to4 or ISATAP address.
+- **MAC**: How a device builds its own address from its MAC address (EUI-64), in five steps.
+- **Packet**: What each field in the IPv6 header does.
+
+The panel beside them has the address range and reverse DNS name, config for Cisco IOS, Junos, Arista EOS and Linux, address lists saved as CSV or JSON, random private networks, saved addresses, simple explanations and four themes.
+
+Links such as `https://ipcalc.williamfinken.com/#2001:db8::1/64` open an address. Browsers never send the part after `#` to the server.
 
 ## Development
 

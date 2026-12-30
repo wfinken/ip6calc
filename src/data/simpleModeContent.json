@@ -69,7 +69,7 @@
     },
     "header_source_address": {
         "title": "Source Address (128 bits)",
-        "simple_explanation": "This is the full IPv6 address of the device that sent the packet. It's 128 bits long—the same addresses we calculate and visualize in this tool!"
+        "simple_explanation": "This is the full IPv6 address of the device that sent the packet. Replies go back to it."
     },
     "header_destination_address": {
         "title": "Destination Address (128 bits)",

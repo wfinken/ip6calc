@@ -273,3 +273,20 @@ export function macToEUI64(mac) {
     const groups = id.join("").match(/.{4}/g).join(":");
     return { mac: bytes, id, address: new IPv6Address(`fe80::${groups}`) };
 }
+
+const SCALE = ["", "thousand", "million", "billion", "trillion", "quadrillion", "quintillion",
+    "sextillion", "septillion", "octillion", "nonillion", "decillion", "undecillion"];
+
+// 2 to a power, in words: 64 gives "18.4 quintillion".
+export function powerInWords(power) {
+    const value = 2 ** power;
+    if (value < 1e6) return value.toLocaleString("en-US");
+    const step = Math.floor(Math.log10(value) / 3);
+    return `${(value / 1000 ** step).toFixed(1).replace(".0", "")} ${SCALE[step]}`;
+}
+
+// A private /48 with 40 random bits, as RFC 4193 asks for.
+export function randomPrivateNetwork() {
+    const hex = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(16).padStart(2, "0")).join("");
+    return new IPv6Address(`fd${hex.slice(0, 2)}:${hex.slice(2, 6)}:${hex.slice(6)}::1`).canonical;
+}
