@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { IPv6Address, IPv6Subnet, childSubnets, listAddresses, macToEUI64, nextPrefix, parseInput } from './ipv6';
+import { IPv6Address, IPv6Subnet, childSubnets, listAddresses, macToEUI64, nextPrefix, parseInput, powerInWords, randomPrivateNetwork } from './ipv6';
 
 describe('IPv6Address', () => {
     describe('Parsing & Validation', () => {
@@ -209,5 +209,20 @@ describe('macToEUI64', () => {
 
     it('rejects an incomplete MAC address', () => {
         expect(macToEUI64('00:0c:29')).toBe(null);
+    });
+});
+
+describe('powerInWords', () => {
+    it.each([[0, '1'], [16, '65,536'], [32, '4.3 billion'], [64, '18.4 quintillion'], [80, '1.2 septillion'], [128, '340.3 undecillion']])(
+        '2^%i is %s', (power, words) => expect(powerInWords(power)).toBe(words),
+    );
+});
+
+describe('randomPrivateNetwork', () => {
+    it('makes a different fd00::/8 network each time', () => {
+        const [a, b] = [randomPrivateNetwork(), randomPrivateNetwork()];
+        expect(a).toMatch(/^fd/);
+        expect(new IPv6Address(a).type).toBe('Unique Local');
+        expect(a).not.toBe(b);
     });
 });
